@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    `maven-publish`
     alias(libs.plugins.lombok) apply false
 }
 
@@ -38,6 +39,32 @@ allprojects {
     java {
         toolchain {
             languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+}
+
+configure(listOf(
+    project(":advancedgui-api"),
+    project(":advancedgui-api-loader"),
+    project(":advancedgui-platform-paper")
+)) {
+    apply(plugin = "maven-publish")
+
+    extensions.configure<PublishingExtension> {
+        publications {
+            create<MavenPublication>("mavenJava") {
+                from(components["java"])
+            }
+        }
+        repositories {
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://maven.pkg.github.com/Pupcheg/advancedgui")
+                credentials {
+                    username = System.getenv("GITHUB_ACTOR")
+                    password = System.getenv("GITHUB_TOKEN")
+                }
+            }
         }
     }
 }
