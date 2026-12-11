@@ -9,7 +9,7 @@ allprojects {
     apply<io.freefair.gradle.plugins.lombok.LombokPlugin>()
 
     group = "me.supcheg.advancedgui"
-    version = "1.0.0"
+    version = "1.0.1"
 
     repositories {
         mavenCentral()
@@ -53,6 +53,7 @@ configure(listOf(
 
     java {
         withSourcesJar()
+        withJavadocJar()
     }
 
     extensions.configure<PublishingExtension> {
