@@ -21,7 +21,7 @@
 ```kotlin
 repositories {
     maven {
-        url = uri("https://maven.pkg.github.com/Pupcheg/advancedgui")
+        url = uri("https://maven.pkg.github.com/not-pishii/advancedgui")
         credentials {
             username = System.getenv("GITHUB_ACTOR")
             password = System.getenv("GITHUB_TOKEN")

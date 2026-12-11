@@ -63,7 +63,7 @@ configure(listOf(
                 pom {
                     name.set(project.name)
                     description.set("AdvancedGUI: declarative inventory GUIs for Paper plugins")
-                    url.set("https://github.com/Pupcheg/advancedgui")
+                    url.set("https://github.com/not-pishii/advancedgui")
                     licenses {
                         license {
                             name.set("MIT License")
@@ -71,9 +71,9 @@ configure(listOf(
                         }
                     }
                     scm {
-                        connection.set("scm:git:git://github.com/Pupcheg/advancedgui.git")
-                        developerConnection.set("scm:git:ssh://github.com/Pupcheg/advancedgui.git")
-                        url.set("https://github.com/Pupcheg/advancedgui")
+                        connection.set("scm:git:git://github.com/not-pishii/advancedgui.git")
+                        developerConnection.set("scm:git:ssh://github.com/not-pishii/advancedgui.git")
+                        url.set("https://github.com/not-pishii/advancedgui")
                     }
                 }
             }
@@ -81,7 +81,7 @@ configure(listOf(
         repositories {
             maven {
                 name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/Pupcheg/advancedgui")
+                url = uri("https://maven.pkg.github.com/not-pishii/advancedgui")
                 credentials {
                     username = System.getenv("GITHUB_ACTOR")
                     password = System.getenv("GITHUB_TOKEN")
