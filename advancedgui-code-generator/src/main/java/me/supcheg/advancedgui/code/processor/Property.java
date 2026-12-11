@@ -29,7 +29,8 @@ sealed interface Property {
 
     record Object(
             ReferenceType type,
-            String name
+            String name,
+            boolean nullable
     ) implements Property {
         @Override
         public void accept(PropertyVisitor visitor) {

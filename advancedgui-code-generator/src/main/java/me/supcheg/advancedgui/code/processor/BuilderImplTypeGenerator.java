@@ -190,6 +190,13 @@ class BuilderImplTypeGenerator extends TypeGenerator {
 
         @Override
         public void visitObject(Property.Object property) {
+            var code = CodeBlock.builder();
+            if (!property.nullable()) {
+                code.add(requireNonNull(property));
+            }
+            code.add("this.$L = $L;\n", property.name(), property.name());
+            code.add("return this;");
+
             builder.addMethod(
                     methodBuilder(property.name())
                             .addAnnotations(annotations.nonNull())
@@ -197,12 +204,10 @@ class BuilderImplTypeGenerator extends TypeGenerator {
                             .addModifiers(Modifier.PUBLIC)
                             .addParameter(
                                     ParameterSpec.builder(property.typename(), property.name())
-                                            .addAnnotations(annotations.nonNull())
+                                            .addAnnotations(property.nullable() ? annotations.nullable() : annotations.nonNull())
                                             .build()
                             )
-                            .addCode(requireNonNull(property))
-                            .addCode("this.$L = $L;\n", property.name(), property.name())
-                            .addCode("return this;")
+                            .addCode(code.build())
                             .returns(builderType)
                             .build()
             );
@@ -426,7 +431,11 @@ class BuilderImplTypeGenerator extends TypeGenerator {
 
         @Override
         public void visitObject(Property.Object property) {
-            blocks.add(CodeBlock.of("$T.requireNonNull(this.$N, $S)", Objects.class, property.name(), property.name()));
+            if (property.nullable()) {
+                blocks.add(CodeBlock.of("this.$N", property.name()));
+            } else {
+                blocks.add(CodeBlock.of("$T.requireNonNull(this.$N, $S)", Objects.class, property.name(), property.name()));
+            }
         }
 
         @Override

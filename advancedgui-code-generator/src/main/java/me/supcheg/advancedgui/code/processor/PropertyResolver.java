@@ -14,6 +14,7 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.SimpleTypeVisitor14;
 import javax.lang.model.util.Types;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static javax.lang.model.util.ElementFilter.methodsIn;
 import static me.supcheg.advancedgui.code.processor.StringUtil.decapitalize;
@@ -24,6 +25,7 @@ class PropertyResolver {
     private final Types types;
     private final ReferenceType collectionTypeMirror;
     private final ReferenceType mapTypeMirror;
+    private final TypeElement nullableAnnotation;
 
     public List<? extends Property> listProperties(TypeElement element) {
         return methodsIn(element.getEnclosedElements()).stream()
@@ -46,14 +48,29 @@ class PropertyResolver {
     }
 
     private Property asProperty(ExecutableElement method) {
-        return asProperty(method.getReturnType(), method.getSimpleName().toString());
+        return asProperty(method.getReturnType(), method.getSimpleName().toString(), isNullable(method));
+    }
+
+    private boolean isNullable(ExecutableElement method) {
+        var nullableName = nullableAnnotation.getQualifiedName();
+        return Stream.concat(
+                        method.getAnnotationMirrors().stream(),
+                        method.getReturnType().getAnnotationMirrors().stream()
+                )
+                .anyMatch(mirror -> mirror.getAnnotationType().asElement() instanceof TypeElement typeElement
+                                    && typeElement.getQualifiedName().equals(nullableName));
     }
 
     private Property asProperty(TypeMirror type, String name) {
+        return asProperty(type, name, false);
+    }
+
+    private Property asProperty(TypeMirror type, String name, boolean nullable) {
         return switch (propertyKind(type)) {
             case OBJECT -> new Property.Object(
                     (ReferenceType) type,
-                    name
+                    name,
+                    nullable
             );
             case PRIMITIVE -> new Property.Primitive(
                     (PrimitiveType) type,

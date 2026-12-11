@@ -46,7 +46,7 @@ class ObjectImplTypeGenerator extends TypeGenerator {
         public void visitObject(Property.Object property) {
             constructor.addParameter(
                     ParameterSpec.builder(property.typename(), property.name())
-                            .addAnnotations(annotations.nonNull())
+                            .addAnnotations(property.nullable() ? annotations.nullable() : annotations.nonNull())
                             .build()
             );
         }

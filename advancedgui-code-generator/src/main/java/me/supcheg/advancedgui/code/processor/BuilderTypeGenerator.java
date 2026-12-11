@@ -70,7 +70,7 @@ class BuilderTypeGenerator extends TypeGenerator {
                             .addModifiers(Modifier.PUBLIC, Modifier.ABSTRACT)
                             .addParameter(
                                     ParameterSpec.builder(property.typename(), property.name())
-                                            .addAnnotations(annotations.nonNull())
+                                            .addAnnotations(property.nullable() ? annotations.nullable() : annotations.nonNull())
                                             .build()
                             )
                             .returns(builderType)

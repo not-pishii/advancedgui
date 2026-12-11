@@ -30,8 +30,9 @@ public class CodeGeneratorProcessor extends AbstractProcessor {
 
         var elements = processingEnv.getElementUtils();
         var types = processingEnv.getTypeUtils();
+        var nullableAnnotation = elements.getTypeElement("org.checkerframework.checker.nullness.qual.Nullable");
         var annotations = new Annotations(
-                elements.getTypeElement("org.checkerframework.checker.nullness.qual.Nullable"),
+                nullableAnnotation,
                 elements.getTypeElement("org.checkerframework.checker.nullness.qual.NonNull"),
                 elements.getTypeElement("org.jetbrains.annotations.Unmodifiable")
         );
@@ -43,7 +44,7 @@ public class CodeGeneratorProcessor extends AbstractProcessor {
         var collectionType = (ReferenceType) elements.getTypeElement(Collection.class.getName()).asType();
         var mapType = (ReferenceType) elements.getTypeElement(Map.class.getName()).asType();
 
-        var propertyResolver = new PropertyResolver(types, collectionType, mapType);
+        var propertyResolver = new PropertyResolver(types, collectionType, mapType, nullableAnnotation);
         var namesResolver = new NamesResolver();
         var collectionResolver = new CollectionMethodsResolver(types, elements);
 

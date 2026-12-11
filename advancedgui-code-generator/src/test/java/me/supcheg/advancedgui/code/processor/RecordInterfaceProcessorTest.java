@@ -251,8 +251,7 @@ class RecordInterfaceProcessorTest {
     }
 
     @Test
-    void whenGettingBuilderImpl_thenExpectedContentPresent() {
-        assertThat(compilation)
+    void whenGettingBuilderImpl_thenExpectedContentPresent() {        assertThat(compilation)
                 .generatedSourceFile("TemplateBuilderImpl")
                 .contentsAsUtf8String()
                 .isEqualTo("""
@@ -420,5 +419,78 @@ class RecordInterfaceProcessorTest {
                             }
                         }
                         """);
+    }
+
+    @Test
+    void whenObjectPropertyIsNullable_thenItIsOptionalInBuilder() {
+        Compilation nullableCompilation = javac()
+                .withProcessors(new CodeGeneratorProcessor())
+                .compile(
+                        JavaFileObjects.forSourceString(
+                                "me.supcheg.advancedgui.api.builder.AbstractBuilder",
+                                """
+                                        package me.supcheg.advancedgui.api.builder;
+                                        
+                                        import net.kyori.adventure.util.Buildable;
+                                        
+                                        @SuppressWarnings("deprecation")
+                                        public interface AbstractBuilder<R> extends net.kyori.adventure.builder.AbstractBuilder<R>, Buildable.Builder<R> {
+                                        }
+                                        """
+                        ),
+                        JavaFileObjects.forSourceString(
+                                "me.supcheg.advancedgui.api.builder.Buildable",
+                                """
+                                        package me.supcheg.advancedgui.api.builder;
+                                        
+                                        import java.util.Objects;
+                                        import java.util.function.Consumer;
+                                        
+                                        public interface Buildable<R, B extends AbstractBuilder<R>> extends net.kyori.adventure.util.Buildable<R, B> {
+                                        
+                                            static <R, B extends AbstractBuilder<R>> R configureAndBuild(B builder, Consumer<? super B> consumer) {
+                                                Objects.requireNonNull(builder, "builder");
+                                                consumer.accept(builder);
+                                                return builder.build();
+                                            }
+                                        }
+                                        """
+                        ),
+                        JavaFileObjects.forSourceString(
+                                "NullableTemplate",
+                                """
+                                        import me.supcheg.advancedgui.api.builder.Buildable;
+                                        import me.supcheg.advancedgui.code.RecordInterface;
+                                        import org.checkerframework.checker.nullness.qual.Nullable;
+                                        
+                                        import java.util.function.Consumer;
+                                        
+                                        @RecordInterface
+                                        public interface NullableTemplate extends Buildable<NullableTemplate, NullableTemplateBuilder> {
+                                        
+                                            static NullableTemplateBuilder nullableTemplate() {
+                                                return new NullableTemplateBuilderImpl();
+                                            }
+                                        
+                                            static NullableTemplate nullableTemplate(Consumer<NullableTemplateBuilder> consumer) {
+                                                return Buildable.configureAndBuild(nullableTemplate(), consumer);
+                                            }
+                                        
+                                            @Nullable
+                                            String optional();
+                                        }
+                                        """
+                        )
+                );
+
+        assertThat(nullableCompilation).succeeded();
+        assertThat(nullableCompilation)
+                .generatedSourceFile("NullableTemplateImpl")
+                .contentsAsUtf8String()
+                .contains("record NullableTemplateImpl(@Nullable String optional)");
+        assertThat(nullableCompilation)
+                .generatedSourceFile("NullableTemplateBuilderImpl")
+                .contentsAsUtf8String()
+                .contains("public NullableTemplateBuilderImpl optional(@Nullable String optional)");
     }
 }
