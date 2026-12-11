@@ -9,9 +9,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -27,7 +29,10 @@ public final class ResourcePackGenerator {
     private final Collection<SpaceChar> spaceChars;
 
     public GeneratedResourcePack resourcePack(ResourceRegistry resourceRegistry) {
-        var charAssignments = ResourcePackCharAssigner.assign(resourceRegistry.backgrounds().values().stream().map(LocalResourceSource::key).toList());
+        var charAssignments = ResourcePackCharAssigner.assign(resourceRegistry.backgrounds().values().stream()
+                .map(LocalResourceSource::key)
+                .sorted(Comparator.comparing(Key::asString))
+                .toList());
 
         byte[] zipBytes = buildZip(resourceRegistry, charAssignments);
 
@@ -66,7 +71,9 @@ public final class ResourcePackGenerator {
     }
 
     private static void writeEntry(ZipOutputStream zip, String path, byte[] data) throws IOException {
-        zip.putNextEntry(new ZipEntry(path));
+        var entry = new ZipEntry(path);
+        entry.setLastModifiedTime(FileTime.fromMillis(0));
+        zip.putNextEntry(entry);
         zip.write(data);
         zip.closeEntry();
     }
@@ -81,13 +88,12 @@ public final class ResourcePackGenerator {
     }
 
     private String spacesFont() {
-        var characters = spaceChars.stream()
+        var advances = spaceChars.stream()
                 .map(spaceChar -> """
-                        {"%s":%d}
-                        """.formatted(escapeForJson(String.valueOf(spaceChar.character())), spaceChar.value()))
+                        "%s":%d""".formatted(escapeForJson(String.valueOf(spaceChar.character())), spaceChar.value()))
                 .collect(Collectors.joining(","));
         return """
-                {"providers":[{"type":"space","advances":%s}]}""".formatted(characters);
+                {"providers":[{"type":"space","advances":{%s}}]}""".formatted(advances);
     }
 
     private static String interfaceFont(Map<Key, Integer> charAssignments) {
@@ -122,7 +128,7 @@ public final class ResourcePackGenerator {
     }
 
     private static String sanitizeKey(Key key) {
-        return key.namespace() + "/" + key.value().replace('/', '_').replace(':', '_');
+        return key.namespace() + "/" + key.value().replace("_", "__").replace('/', '_').replace(':', '_');
     }
 
     private static String escapeForJson(String s) {

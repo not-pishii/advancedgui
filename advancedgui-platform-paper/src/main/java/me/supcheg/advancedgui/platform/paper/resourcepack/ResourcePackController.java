@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -86,23 +87,36 @@ public class ResourcePackController implements Closeable {
     }
 
     private static class ResourceUpdater implements ResourceRegistry, ResourcePackProvider {
+        private static final int RETAINED_RESOURCE_PACKS = 8;
+
         private final ResourcePackGenerator resourcePackGenerator;
         private final AtomicReference<GeneratedResourcePack> resourcePack;
+        private final Map<String, GeneratedResourcePack> resourcePacksBySha1 = Collections.synchronizedMap(new LinkedHashMap<>() {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, GeneratedResourcePack> eldest) {
+                return size() > RETAINED_RESOURCE_PACKS;
+            }
+        });
         private final Resources resources;
 
         public ResourceUpdater(ResourcePackGenerator resourcePackGenerator) {
             this.resources = new Resources(new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
             this.resourcePackGenerator = resourcePackGenerator;
-            this.resourcePack = new AtomicReference<>(createNewResourcePack());
+            this.resourcePack = new AtomicReference<>(publish(createNewResourcePack()));
         }
 
         private GeneratedResourcePack createNewResourcePack() {
             return resourcePackGenerator.resourcePack(this);
         }
 
+        private GeneratedResourcePack publish(GeneratedResourcePack pack) {
+            resourcePacksBySha1.put(pack.sha1Hex(), pack);
+            return pack;
+        }
+
         private boolean appendWith(Resources resources) {
             if (putAll(resources.backgrounds(), this.resources.backgrounds()) | putAll(resources.buttons(), this.resources.buttons())) {
-                this.resourcePack.set(createNewResourcePack());
+                this.resourcePack.set(publish(createNewResourcePack()));
                 return true;
             }
             return false;
@@ -122,6 +136,15 @@ public class ResourcePackController implements Closeable {
         @Override
         public GeneratedResourcePack resourcePack() {
             return resourcePack.get();
+        }
+
+        @Override
+        public GeneratedResourcePack resourcePackBySha1(String sha1Hex) {
+            GeneratedResourcePack pack = resourcePacksBySha1.get(sha1Hex);
+            if (pack == null) {
+                throw new IllegalArgumentException("Unknown resource pack '" + sha1Hex + "'");
+            }
+            return pack;
         }
 
         @UnmodifiableView

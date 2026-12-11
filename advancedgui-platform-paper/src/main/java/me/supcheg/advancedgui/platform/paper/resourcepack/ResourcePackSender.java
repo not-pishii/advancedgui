@@ -37,7 +37,7 @@ public final class ResourcePackSender implements Listener, Closeable {
                 ResourcePackRequest.resourcePackRequest()
                         .packs(ResourcePackInfo.resourcePackInfo(
                                 pack.id(),
-                                ResourcePackHttpServer.downloadUri(configuration),
+                                ResourcePackHttpServer.downloadUri(configuration, pack.sha1Hex()),
                                 pack.sha1Hex()
                         ))
                         .required(configuration.required())

@@ -53,7 +53,13 @@ public final class ResourceSourceTypeSerializer extends ScalarSerializer<Resourc
                     "Use GuiLoader.read(Path) instead of read(InputStream)."
             );
         }
-        Path file = context.basePath().resolve(relativePath);
+        Path basePath = context.basePath().toAbsolutePath().normalize();
+        Path file = basePath.resolve(relativePath).normalize();
+        if (!file.startsWith(basePath)) {
+            throw new SerializationException(
+                    "Local resource '" + relativePath + "' resolves outside of the template directory " + basePath
+            );
+        }
         byte[] data;
         try {
             data = Files.readAllBytes(file);

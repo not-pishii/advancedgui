@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import static me.supcheg.advancedgui.api.loader.yaml.YamlGuiLoader.yamlGuiLoader;
 import static net.kyori.adventure.key.Key.key;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LocalResourceLoadingTests {
 
@@ -42,5 +43,27 @@ class LocalResourceLoadingTests {
         var local = (LocalResourceSource) node.resource();
         assertThat(local.key()).isEqualTo(key("myplugin:textures/background"));
         assertThat(local.data()).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void localResourceOutsideTemplateDirectoryIsRejected(@TempDir Path directory) throws IOException {
+        Files.write(directory.resolve("outside.png"), new byte[]{1, 2, 3});
+
+        Path templates = Files.createDirectory(directory.resolve("templates"));
+        Path templateFile = templates.resolve("main.yaml");
+        Files.writeString(templateFile, """
+                key: 'myplugin:main'
+                layout:
+                  type: 'chest'
+                  rows: 1
+                  buttons: []
+                background:
+                  nodes:
+                    - resource: '../outside.png'
+                      horizontal-alignment: -8
+                """);
+
+        assertThatThrownBy(() -> yamlGuiLoader().read(templateFile))
+                .hasMessageContaining("outside of the template directory");
     }
 }
