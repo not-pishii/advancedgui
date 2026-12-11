@@ -28,10 +28,13 @@ public final class BuildableInterfaceTypeSerializer implements TypeSerializer<Bu
         AbstractBuilder builder = (AbstractBuilder) report.builderFactory().invoke();
 
         for (ValueMethodData valueMethodData : report.values()) {
+            var valueNode = node.node(valueMethodData.name());
+            if (valueMethodData.nullable() && (valueNode.virtual() || valueNode.empty())) {
+                continue;
+            }
             Object value;
             try {
-                value = node.node(valueMethodData.name())
-                        .require(valueMethodData.type());
+                value = valueNode.require(valueMethodData.type());
             } catch (NoSuchElementException ex) {
                 throw new SerializationException(
                         node,
@@ -67,8 +70,13 @@ public final class BuildableInterfaceTypeSerializer implements TypeSerializer<Bu
         MethodDataReport report = methodDataLookup.buildReport(erase(type));
 
         for (ValueMethodData value : report.values()) {
+            var propertyValue = value.getter().invokeExact((Object) objBuilder);
+            if (propertyValue == null) {
+                node.node(value.name()).set(null);
+                continue;
+            }
             node.node(value.name())
-                    .set(value.type(), (Object) value.getter().invokeExact((Object) objBuilder));
+                    .set(value.type(), (Object) propertyValue);
         }
     }
 }

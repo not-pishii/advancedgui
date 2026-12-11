@@ -3,8 +3,8 @@ package me.supcheg.advancedgui.api.button.display;
 import me.supcheg.advancedgui.api.builder.Buildable;
 import me.supcheg.advancedgui.api.button.attribute.ButtonAttribute;
 import me.supcheg.advancedgui.api.button.description.Description;
+import me.supcheg.advancedgui.api.resource.ResourceSource;
 import me.supcheg.advancedgui.code.RecordInterface;
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -22,7 +22,7 @@ public interface ButtonDisplay extends Buildable<ButtonDisplay, ButtonDisplayBui
         return Buildable.configureAndBuild(buttonDisplay(), consumer);
     }
 
-    Key texture();
+    ResourceSource resource();
 
     Component name();
 

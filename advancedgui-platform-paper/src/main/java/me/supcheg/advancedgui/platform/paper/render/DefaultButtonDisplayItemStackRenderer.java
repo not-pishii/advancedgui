@@ -18,7 +18,7 @@ public class DefaultButtonDisplayItemStackRenderer implements Renderer<ButtonDis
     @Override
     public ItemStack render(ButtonDisplay input) {
         ItemStack itemStack = new ItemStack(Items.PAPER);
-        itemStack.set(DataComponents.ITEM_MODEL, model(input.texture()));
+        itemStack.set(DataComponents.ITEM_MODEL, model(input.resource().key()));
         itemStack.set(DataComponents.ITEM_NAME, name(input.name()));
         itemStack.set(DataComponents.LORE, lore(input.description()));
 

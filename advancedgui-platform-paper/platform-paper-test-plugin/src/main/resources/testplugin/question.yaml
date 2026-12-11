@@ -8,12 +8,12 @@ layout:
       display-provider:
         switch-duration: 1s
         displays:
-          - texture: 'minecraft:paper'
+          - resource: 'textures/close_btn.png'
             name: '<bold>TXT'
             description:
               lines:
             attributes:
-          - texture: 'minecraft:paper'
+          - resource: 'textures/close_btn.png'
             name: 'TXT'
             description:
               lines:
@@ -24,5 +24,6 @@ layout:
         - priority: 'normal'
           action: 'close'
 background:
-  locations:
-    - 'advancedgui:test/background'
+  nodes:
+    - resource: 'textures/background.png'
+      horizontal-alignment: -8

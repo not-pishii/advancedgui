@@ -2,7 +2,6 @@ package me.supcheg.advancedgui.api.gui.background;
 
 import me.supcheg.advancedgui.api.builder.Buildable;
 import me.supcheg.advancedgui.code.RecordInterface;
-import net.kyori.adventure.key.Key;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
@@ -20,5 +19,5 @@ public interface Background extends Buildable<Background, BackgroundBuilder> {
     }
 
     @Unmodifiable
-    List<Key> locations();
+    List<BackgroundNode> nodes();
 }

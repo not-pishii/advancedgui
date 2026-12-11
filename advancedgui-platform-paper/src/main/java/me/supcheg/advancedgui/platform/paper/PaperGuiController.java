@@ -2,6 +2,8 @@ package me.supcheg.advancedgui.platform.paper;
 
 import me.supcheg.advancedgui.api.builder.Buildable;
 import me.supcheg.advancedgui.api.controller.GuiController;
+import me.supcheg.advancedgui.api.controller.ResourcePackConfiguration;
+import me.supcheg.advancedgui.api.controller.ResourcePackConfigurationBuilder;
 import org.bukkit.plugin.Plugin;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -28,5 +30,10 @@ public interface PaperGuiController extends GuiController<PaperGuiController, Pa
         Plugin plugin();
 
         Builder plugin(Plugin plugin);
+
+        @Nullable
+        ResourcePackConfiguration resourcePack();
+
+        Builder resourcePack(Consumer<ResourcePackConfigurationBuilder> consumer);
     }
 }

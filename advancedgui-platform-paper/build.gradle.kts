@@ -9,4 +9,5 @@ dependencies {
 
     api(project(":advancedgui-api"))
     api(project(":advancedgui-api-loader"))
+    api(project(":advancedgui-resourcepack"))
 }

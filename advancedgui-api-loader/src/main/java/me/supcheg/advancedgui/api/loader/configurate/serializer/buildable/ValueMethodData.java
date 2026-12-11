@@ -7,6 +7,7 @@ public record ValueMethodData(
         String name,
         Type type,
         MethodHandle setter,
-        MethodHandle getter
+        MethodHandle getter,
+        boolean nullable
 ) {
 }

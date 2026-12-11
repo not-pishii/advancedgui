@@ -22,9 +22,11 @@ import me.supcheg.advancedgui.api.loader.configurate.serializer.button.display.B
 import me.supcheg.advancedgui.api.loader.configurate.serializer.coordinate.CoordinateTypeSerializer;
 import me.supcheg.advancedgui.api.loader.configurate.serializer.layout.LayoutTemplateTypeSerializer;
 import me.supcheg.advancedgui.api.loader.configurate.serializer.lifecycle.LifecycleListenerRegistryTypeSerializer;
+import me.supcheg.advancedgui.api.loader.configurate.serializer.resource.ResourceSourceTypeSerializer;
 import me.supcheg.advancedgui.api.loader.configurate.serializer.sequence.PriorityTypeSerializer;
 import me.supcheg.advancedgui.api.loader.configurate.serializer.sequence.SequencedSetTypeSerializer;
 import me.supcheg.advancedgui.api.loader.interpret.ActionInterpretContext;
+import me.supcheg.advancedgui.api.resource.ResourceSource;
 import org.spongepowered.configurate.loader.AbstractConfigurationLoader;
 import org.spongepowered.configurate.objectmapping.ObjectMapper;
 import org.spongepowered.configurate.serialize.TypeSerializerCollection;
@@ -32,11 +34,15 @@ import org.spongepowered.configurate.util.NamingSchemes;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 
 import static io.leangen.geantyref.GenericTypeReflector.erase;
@@ -62,7 +68,7 @@ public abstract class ConfigurateGuiLoader<L extends AbstractConfigurationLoader
         B builder = configurationLoaderBuilder();
 
         configureConfigurationLoaderBuilder(builder);
-        builder.source(() -> new BufferedReader(new InputStreamReader(in)));
+        builder.source(() -> new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)));
 
         L loader = buildConfigurationLoader(builder);
 
@@ -79,7 +85,7 @@ public abstract class ConfigurateGuiLoader<L extends AbstractConfigurationLoader
         B builder = configurationLoaderBuilder();
 
         configureConfigurationLoaderBuilder(builder);
-        builder.sink(() -> new BufferedWriter(new OutputStreamWriter(out)));
+        builder.sink(() -> new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8)));
 
         L loader = buildConfigurationLoader(builder);
 
@@ -125,6 +131,10 @@ public abstract class ConfigurateGuiLoader<L extends AbstractConfigurationLoader
                         new CustomNamespaceKeyTypeSerializer(Advancedgui.NAMESPACE)
                 )
                 .register(
+                        ResourceSource.class,
+                        new ResourceSourceTypeSerializer()
+                )
+                .register(
                         ButtonAttribute.class,
                         (KeyedTypeSerializer<ButtonAttribute>) ButtonAttribute::buttonAttribute
                 )
@@ -157,6 +167,25 @@ public abstract class ConfigurateGuiLoader<L extends AbstractConfigurationLoader
                 )
                 .registerAnnotatedObjects(objectFactory)
                 .build();
+    }
+
+    @Override
+    public GuiTemplate read(Path path) throws IOException {
+        var content = Files.readAllBytes(path);
+
+        L loader = readLoader(new ByteArrayInputStream(content));
+        var root = loader.load();
+
+        String key = root.node("key").getString();
+        int separator = key == null ? -1 : key.indexOf(':');
+        String namespace = separator > 0 ? key.substring(0, separator) : Advancedgui.NAMESPACE;
+
+        ResourceSourceTypeSerializer.setContext(path.toAbsolutePath().getParent(), namespace);
+        try {
+            return root.require(GuiTemplate.class);
+        } finally {
+            ResourceSourceTypeSerializer.clearContext();
+        }
     }
 
     @Override

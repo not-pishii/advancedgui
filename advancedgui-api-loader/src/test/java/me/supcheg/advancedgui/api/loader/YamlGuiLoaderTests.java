@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
+import me.supcheg.advancedgui.api.resource.KeyResourceSource;
 import static me.supcheg.advancedgui.api.button.attribute.ButtonAttribute.glowing;
 import static me.supcheg.advancedgui.api.button.display.LoopedButtonDisplayProvider.loopedButtonDisplayProvider;
 import static me.supcheg.advancedgui.api.coordinate.Coordinate.coordinate;
@@ -49,12 +50,12 @@ class YamlGuiLoaderTests {
                       display-provider:
                         switch-duration: '1s'
                         displays:
-                        - texture: 'advancedgui:test/interaction'
+                        - resource: 'advancedgui:test/interaction'
                           name: '<bold>TXT'
                           description:
                             lines:
                           attributes: 'glowing'
-                        - texture: 'advancedgui:test/interaction'
+                        - resource: 'advancedgui:test/interaction'
                           name: 'TXT'
                           description:
                             lines:
@@ -75,8 +76,8 @@ class YamlGuiLoaderTests {
                     - priority: 'low'
                       action: 'dummy'
                 background:
-                  locations:
-                    - 'advancedgui:test/background'
+                  nodes:
+                    - resource: 'advancedgui:test/background'
                 """;
 
         template = gui(gui -> gui
@@ -95,13 +96,13 @@ class YamlGuiLoaderTests {
                                 .displayProvider(loopedButtonDisplayProvider(looped -> looped
                                         .switchDuration(Duration.ofSeconds(1))
                                         .addDisplay(display -> display
-                                                .texture(key("advancedgui:test/interaction"))
+                                                .resource(new KeyResourceSource(key("advancedgui:test/interaction")))
                                                 .name(text("TXT", style(TextDecoration.BOLD)))
                                                 .description(description -> {})
                                                 .addAttribute(glowing())
                                         )
                                         .addDisplay(display -> display
-                                                .texture(key("advancedgui:test/interaction"))
+                                                .resource(new KeyResourceSource(key("advancedgui:test/interaction")))
                                                 .name(text("TXT"))
                                                 .description(description -> {})
                                                 .addAttribute(glowing())
@@ -124,7 +125,9 @@ class YamlGuiLoaderTests {
                         )
                 ))
                 .background(background -> background
-                        .addLocation(key("advancedgui:test/background"))
+                        .addNode(node -> node
+                                .resource(new KeyResourceSource(key("advancedgui:test/background")))
+                        )
                 )
                 .lifecycleListenerRegistry(lifecycleListenerRegistry -> lifecycleListenerRegistry
                         .addListener(lifecycleListener -> lifecycleListener

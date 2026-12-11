@@ -4,6 +4,8 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import lombok.extern.slf4j.Slf4j;
 import me.supcheg.advancedgui.api.component.ComponentRenderContext;
 import me.supcheg.advancedgui.api.component.ComponentRenderers;
+import me.supcheg.advancedgui.api.controller.ResourcePackConfiguration;
+import me.supcheg.advancedgui.api.controller.ResourcePackConfigurationBuilder;
 import me.supcheg.advancedgui.api.gui.Gui;
 import me.supcheg.advancedgui.api.gui.template.GuiTemplate;
 import me.supcheg.advancedgui.api.lifecycle.pointcut.ObjectPointcut;
@@ -19,8 +21,11 @@ import me.supcheg.advancedgui.platform.paper.network.DelegatingNetworkInjection;
 import me.supcheg.advancedgui.platform.paper.network.NetworkInjection;
 import me.supcheg.advancedgui.platform.paper.network.NmsNetworkInjection;
 import me.supcheg.advancedgui.platform.paper.render.DefaultBackgroundComponentRenderer;
+import me.supcheg.advancedgui.platform.paper.render.DefaultBackgroundNodeComponentRenderer;
 import me.supcheg.advancedgui.platform.paper.render.DefaultButtonDisplayItemStackRenderer;
-import me.supcheg.advancedgui.platform.paper.resourcepack.DefaultBackgroundImageMetaLookup;
+import me.supcheg.advancedgui.platform.paper.render.IdentityRenderCache;
+import me.supcheg.advancedgui.platform.paper.render.SpaceRenderer;
+import me.supcheg.advancedgui.platform.paper.resourcepack.ResourcePackController;
 import me.supcheg.advancedgui.platform.paper.view.DefaultGuiViewer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.renderer.ComponentRenderer;
@@ -33,6 +38,7 @@ import org.jetbrains.annotations.UnmodifiableView;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -42,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 @Slf4j
 final class PaperGuiControllerImpl implements PaperGuiController {
@@ -67,6 +74,7 @@ final class PaperGuiControllerImpl implements PaperGuiController {
 
     private final ComponentRenderer<ComponentRenderContext> componentRenderer;
     private final Plugin plugin;
+    private final ResourcePackConfiguration resourcePackConfiguration;
 
     private final ExecutorService guiTasksExecutor;
     private final Map<Key, GuiImpl> registry;
@@ -75,26 +83,35 @@ final class PaperGuiControllerImpl implements PaperGuiController {
     private final NetworkInjection networkInjection;
     private final ScheduledTask tickTask;
 
+    private final ResourcePackController resourcePackController;
+
     PaperGuiControllerImpl(
             Plugin plugin,
-            ComponentRenderer<ComponentRenderContext> componentRenderer
+            ComponentRenderer<ComponentRenderContext> componentRenderer,
+            ResourcePackConfiguration resourcePackConfiguration
     ) {
         this.guiTasksExecutor = Executors.newSingleThreadExecutor();
 
         this.componentRenderer = componentRenderer;
         this.plugin = plugin;
+        this.resourcePackConfiguration = resourcePackConfiguration;
+
 
         this.registry = new ConcurrentHashMap<>();
         this.unmodifiableRegistryView = Collections.unmodifiableMap(registry);
 
-        var displayItemStackRenderer = new DefaultButtonDisplayItemStackRenderer();
+        var spaceRenderer = new SpaceRenderer();
+
+        try {
+            this.resourcePackController = new ResourcePackController(plugin, resourcePackConfiguration, spaceRenderer.spaceChars());
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
 
         DefaultGuiViewer guiViewer = new DefaultGuiViewer(
                 new DefaultPlatformAudienceConverter(Bukkit.getName()),
-                new DefaultBackgroundComponentRenderer(
-                        new DefaultBackgroundImageMetaLookup()
-                ),
-                displayItemStackRenderer,
+                new DefaultBackgroundComponentRenderer(new DefaultBackgroundNodeComponentRenderer(resourcePackController.backgroundMetaLookup(), new IdentityRenderCache<>(spaceRenderer))),
+                new DefaultButtonDisplayItemStackRenderer(),
                 (DelegatingNetworkInjection) () -> PaperGuiControllerImpl.this.networkInjection
         );
 
@@ -115,6 +132,7 @@ final class PaperGuiControllerImpl implements PaperGuiController {
                         Ticks.SINGLE_TICK_DURATION_MS,
                         TimeUnit.MILLISECONDS
                 );
+        this.resourcePackController.start();
     }
 
     @Override
@@ -144,6 +162,7 @@ final class PaperGuiControllerImpl implements PaperGuiController {
     public Gui register(GuiTemplate template) {
         Objects.requireNonNull(template, "template");
 
+        resourcePackController.collectResources(template);
         GuiImpl gui = guiConstructor.construct(template);
 
         gui.handleEachLifecycleAction(RegistrationPointcut.preRegisterPointcut());
@@ -182,7 +201,8 @@ final class PaperGuiControllerImpl implements PaperGuiController {
         try (
                 guiTasksExecutor;
                 tickTaskCloseable;
-                networkInjection
+                networkInjection;
+                resourcePackController
         ) {
             // this try-with-resources will generate safe close for each Closeable
         }
@@ -203,6 +223,8 @@ final class PaperGuiControllerImpl implements PaperGuiController {
         private ComponentRenderer<ComponentRenderContext> componentRenderer;
         @MonotonicNonNull
         private Plugin plugin;
+        @MonotonicNonNull
+        private ResourcePackConfiguration resourcePackConfiguration;
 
         BuilderImpl() {
             componentRenderer = ComponentRenderers.noopComponentRenderer();
@@ -211,6 +233,7 @@ final class PaperGuiControllerImpl implements PaperGuiController {
         BuilderImpl(PaperGuiControllerImpl impl) {
             componentRenderer = impl.componentRenderer;
             plugin = impl.plugin;
+            resourcePackConfiguration = impl.resourcePackConfiguration;
         }
 
         @Override
@@ -239,11 +262,24 @@ final class PaperGuiControllerImpl implements PaperGuiController {
             return this;
         }
 
+        @Nullable
+        @Override
+        public ResourcePackConfiguration resourcePack() {
+            return this.resourcePackConfiguration;
+        }
+
+        @Override
+        public Builder resourcePack(Consumer<ResourcePackConfigurationBuilder> consumer) {
+            this.resourcePackConfiguration = ResourcePackConfiguration.resourcePackConfiguration(consumer);
+            return this;
+        }
+
         @Override
         public PaperGuiController build() {
             return new PaperGuiControllerImpl(
                     Objects.requireNonNull(plugin, "plugin"),
-                    componentRenderer
+                    componentRenderer,
+                    Objects.requireNonNull(resourcePackConfiguration, "resourcePackConfiguration")
             );
         }
 

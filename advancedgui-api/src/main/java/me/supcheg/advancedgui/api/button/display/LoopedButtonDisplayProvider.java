@@ -22,6 +22,7 @@ public interface LoopedButtonDisplayProvider extends UpdatableButtonDisplayProvi
     }
 
     @Unmodifiable
+    @Override
     List<ButtonDisplay> displays();
 
     @Override

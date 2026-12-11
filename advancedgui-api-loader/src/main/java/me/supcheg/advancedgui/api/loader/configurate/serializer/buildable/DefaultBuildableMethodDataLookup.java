@@ -23,6 +23,7 @@ import static java.lang.reflect.Modifier.isStatic;
 public class DefaultBuildableMethodDataLookup implements BuildableMethodDataLookup {
     private static final String BUILDER = "Builder";
     private static final String IMPLEMENTATION = "Impl";
+    private static final String NULLABLE_ANNOTATION = "org.checkerframework.checker.nullness.qual.Nullable";
     private static final List<String> GET_METHOD_BLACKLIST = List.of("build");
     private final MethodHandles.Lookup lookup = MethodHandles.publicLookup();
     private final NamingScheme namingScheme;
@@ -68,13 +69,27 @@ public class DefaultBuildableMethodDataLookup implements BuildableMethodDataLook
                                     explicitCastArguments(
                                             unreflect(getMethod),
                                             methodType(Object.class, Object.class)
-                                    )
+                                    ),
+                                    Arrays.stream(builderClassMethods)
+                                            .filter(setMethod -> setMethod.getParameterCount() == 1)
+                                            .filter(setMethod ->
+                                                    returnType.equals(box(setMethod.getGenericParameterTypes()[0]))
+                                            )
+                                            .findFirst()
+                                            .map(DefaultBuildableMethodDataLookup::isNullable)
+                                            .orElse(false)
                             );
                         }
                 )
                 .toList();
 
         return new MethodDataReport(builderFactory, values);
+    }
+
+    private static boolean isNullable(Method method) {
+        var parameter = method.getAnnotatedParameterTypes()[0];
+        return Arrays.stream(parameter.getAnnotations())
+                .anyMatch(annotation -> annotation.annotationType().getName().equals(NULLABLE_ANNOTATION));
     }
 
     private static void validateBuilderFactory(MethodHandle methodHandle) {

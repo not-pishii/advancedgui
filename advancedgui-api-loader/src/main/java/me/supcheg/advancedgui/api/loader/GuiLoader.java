@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public interface GuiLoader {
     default GuiTemplate readString(String raw) {
@@ -19,6 +21,12 @@ public interface GuiLoader {
     @SneakyThrows
     default GuiTemplate readString(String value, Charset charset) {
         return read(new ByteArrayInputStream(value.getBytes(charset)));
+    }
+
+    default GuiTemplate read(Path path) throws IOException {
+        try (InputStream in = Files.newInputStream(path)) {
+            return read(in);
+        }
     }
 
     GuiTemplate read(InputStream in) throws IOException;
