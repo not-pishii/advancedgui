@@ -25,10 +25,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Publish to GitHub Packages
+      - name: Build and test
         run: |
           chmod +x gradlew
-          ./gradlew publish
+          ./gradlew build
+
+      - name: Publish to GitHub Packages
+        run: ./gradlew publish
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -2,6 +2,8 @@
 
 Библиотека для создания GUI на основе инвентарей в Paper-плагинах с декларативным описанием через YAML и программным builder API.
 
+Актуальная версия — `1.0.0`, целевая платформа — Paper `1.21.5`, Java 21.
+
 | Суть хайпа | Описание |
 |---|---|
 | **YAML или код** | GUI описывается в файле или кодом, результат одинаковый |
@@ -10,6 +12,29 @@
 | **Lifecycle-хуки** | На каждом уровне: GUI, layout, кнопка; pointcutы на открытие и тик |
 | **Расширяемые действия** | Кастомные интерпретаторы регистрируются через YAML на classpath |
 | **Иммутабельное API** | Все объекты собираются через сгенерированные builders (@RecordInterface) |
+| **Текстуры из коробки** | Локальные PNG автоматически уходят клиенту в сгенерированном ресурспаке |
+
+## Установка
+
+Артефакты публикуются в GitHub Packages при пуше тега `v*`.
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://maven.pkg.github.com/Pupcheg/advancedgui")
+        credentials {
+            username = System.getenv("GITHUB_ACTOR")
+            password = System.getenv("GITHUB_TOKEN")
+        }
+    }
+}
+
+dependencies {
+    implementation("me.supcheg.advancedgui:advancedgui-platform-paper:1.0.0")
+}
+```
+
+`advancedgui-platform-paper` транзитивно подключает `advancedgui-api`, `advancedgui-api-loader` и `advancedgui-resourcepack`. Нужен Java 21 и Paper `1.21.5`.
 
 ## Использование
 
@@ -22,8 +47,15 @@ PaperGuiController controller = paperGuiController(c -> c
         .noItalicByDefault()
         .enableCache(guava(CacheBuilder::weakKeys))
     )
+    .resourcePack(rp -> rp
+        .serverAddress("127.0.0.1")
+        .serverPort(59045)
+        .required(false)
+    )
 );
 ```
+
+Контроллер поднимает HTTP-сервер с ресурспаком и отправляет его игрокам при входе. `serverAddress` — хост, по которому клиенты достучатся до сервера; `serverPort` — порт HTTP-сервера. Если пак меняется после регистрации новых GUI, онлайн-игрокам он отправляется повторно.
 
 ### Загрузка GUI из YAML
 
@@ -32,6 +64,12 @@ try (var in = getResource("gui/main.yaml")) {
     GuiTemplate template = yamlGuiLoader().read(in);
     controller.register(template);
 }
+```
+
+Чтобы читать локальные текстуры рядом с YAML-файлом, используйте `read(Path)`:
+
+```java
+GuiTemplate template = yamlGuiLoader().read(getDataFolder().toPath().resolve("gui/main.yaml"));
 ```
 
 ```yaml
@@ -45,7 +83,7 @@ layout:
         - '0:0'
         - '8:2'
       display-provider:
-        texture: 'minecraft:paper'
+        resource: 'minecraft:paper'
         name: '<bold>Нажми меня'
         description:
           lines:
@@ -58,9 +96,12 @@ layout:
         - priority: 'normal'
           action: 'close'
 background:
-  locations:
-    - 'myplugin:background'
+  nodes:
+    - resource: 'textures/background.png'
+      horizontal-alignment: -8
 ```
+
+Поле `resource` — либо ключ ресурса (`namespace:path`), либо путь к файлу относительно каталога YAML (расширение отбрасывается, namespace берётся из `key` GUI). Локальные файлы попадают в сгенерированный ресурспак, поэтому клиенту не нужно устанавливать плагин.
 
 ### Сборка GUI через builder API
 
@@ -74,7 +115,7 @@ GuiTemplate template = GuiTemplate.gui(gui -> gui
             .coordinate(Coordinate.coordinate(8, 2))
             .displayProvider(SingleButtonDisplayProvider.singleButtonDisplayProvider(dp -> dp
                 .display(ButtonDisplay.buttonDisplay(d -> d
-                    .texture(Key.key("minecraft:paper"))
+                    .resource(new KeyResourceSource(Key.key("minecraft:paper")))
                     .name(Component.text("Нажми меня"))
                     .attribute(BuiltinButtonAttributes.GLOWING)
                 ))
@@ -94,9 +135,9 @@ GuiTemplate template = GuiTemplate.gui(gui -> gui
 display-provider:
   switch-duration: 1s
   displays:
-    - texture: 'minecraft:red_wool'
+    - resource: 'minecraft:red_wool'
       name: '<red>Состояние A'
-    - texture: 'minecraft:green_wool'
+    - resource: 'minecraft:green_wool'
       name: '<green>Состояние B'
 ```
 
@@ -105,11 +146,11 @@ display-provider:
 LoopedButtonDisplayProvider.loopedButtonDisplayProvider(dp -> dp
     .switchDuration(Duration.ofSeconds(1))
     .display(ButtonDisplay.buttonDisplay(d -> d
-        .texture(Key.key("minecraft:red_wool"))
+        .resource(new KeyResourceSource(Key.key("minecraft:red_wool")))
         .name(Component.text("Состояние A"))
     ))
     .display(ButtonDisplay.buttonDisplay(d -> d
-        .texture(Key.key("minecraft:green_wool"))
+        .resource(new KeyResourceSource(Key.key("minecraft:green_wool")))
         .name(Component.text("Состояние B"))
     ))
 )
@@ -208,7 +249,11 @@ GUI описывается через трёхуровневую иерархи�
 
 ### Загрузчик
 
-`YamlGuiLoader` / `JsonGuiLoader` десериализует `GuiTemplate` из потока. Кастомные типы (Adventure-компоненты, `Coordinate`, `Duration`, `SequencedSortedSet`) обрабатываются отдельными `TypeSerializer`. Десериализация `Buildable`-интерфейсов работает через рефлексию: ключи конфига сопоставляются с методами builder'а по имени.
+`YamlGuiLoader` / `JsonGuiLoader` десериализует `GuiTemplate` из потока или `Path`. Кастомные типы (Adventure-компоненты, `Coordinate`, `Duration`, `SequencedSortedSet`, `ResourceSource`) обрабатываются отдельными `TypeSerializer`. Десериализация `Buildable`-интерфейсов работает через рефлексию: ключи конфига сопоставляются с методами builder'а по имени, `@Nullable`-свойства остаются необязательными.
+
+### Ресурспак
+
+`advancedgui-resourcepack` собирает zip-пак из локальных текстур: `pack.mcmeta`, шрифты `spaces` и `interface_font`, иконки предметов и item-модели. Фоновым изображениям назначаются символы из Private Use Area, кнопкам — собственные item-модели. Пак раздаётся встроенным HTTP-сервером (`ResourcePackHttpServer`) и отправляется игрокам через Adventure `sendResourcePacks`.
 
 ### `@RecordInterface`
 

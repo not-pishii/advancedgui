@@ -46,9 +46,14 @@ allprojects {
 configure(listOf(
     project(":advancedgui-api"),
     project(":advancedgui-api-loader"),
+    project(":advancedgui-resourcepack"),
     project(":advancedgui-platform-paper")
 )) {
     apply(plugin = "maven-publish")
+
+    java {
+        withSourcesJar()
+    }
 
     extensions.configure<PublishingExtension> {
         publications {
