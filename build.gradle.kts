@@ -59,6 +59,23 @@ configure(listOf(
         publications {
             create<MavenPublication>("mavenJava") {
                 from(components["java"])
+
+                pom {
+                    name.set(project.name)
+                    description.set("AdvancedGUI: declarative inventory GUIs for Paper plugins")
+                    url.set("https://github.com/Pupcheg/advancedgui")
+                    licenses {
+                        license {
+                            name.set("MIT License")
+                            url.set("https://opensource.org/licenses/MIT")
+                        }
+                    }
+                    scm {
+                        connection.set("scm:git:git://github.com/Pupcheg/advancedgui.git")
+                        developerConnection.set("scm:git:ssh://github.com/Pupcheg/advancedgui.git")
+                        url.set("https://github.com/Pupcheg/advancedgui")
+                    }
+                }
             }
         }
         repositories {

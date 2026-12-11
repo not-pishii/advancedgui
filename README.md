@@ -257,4 +257,10 @@ GUI описывается через трёхуровневую иерархи�
 
 ### `@RecordInterface`
 
-Annotation processor, генерирующий иммутабельный impl и fluent builder из интерфейса с геттерами. Используется для всех API-типов (`GuiTemplate`, `ButtonTemplate`, `ButtonDisplay` и др.).
+Annotation processor, генерирующий иммутабельный impl и fluent builder из интерфейса с геттерами. Используется для всех API-типов (`GuiTemplate`, `ButtonTemplate`, `ButtonDisplay` и др.). `@Nullable`-геттеры становятся необязательными свойствами builder'а, а загрузчик пропускает отсутствующие nullable-ключи.
+
+---
+
+## Лицензия
+
+MIT. См. [LICENSE](LICENSE).
