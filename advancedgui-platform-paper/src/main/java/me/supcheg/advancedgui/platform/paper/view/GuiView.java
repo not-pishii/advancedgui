@@ -6,7 +6,10 @@ import me.supcheg.advancedgui.api.button.Button;
 import me.supcheg.advancedgui.api.button.display.ButtonDisplay;
 import me.supcheg.advancedgui.api.coordinate.Coordinate;
 import me.supcheg.advancedgui.api.gui.background.Background;
+import me.supcheg.advancedgui.api.layout.template.anvil.InputUpdateContext;
+import me.supcheg.advancedgui.api.layout.template.anvil.InputUpdateListener;
 import me.supcheg.advancedgui.platform.paper.ToStringHelper;
+import me.supcheg.advancedgui.platform.paper.gui.AnvilLayoutImpl;
 import me.supcheg.advancedgui.platform.paper.gui.GuiImpl;
 import me.supcheg.advancedgui.platform.paper.gui.LayoutImpl;
 import me.supcheg.advancedgui.platform.paper.render.ButtonDisplayRenderController;
@@ -84,7 +87,7 @@ public class GuiView implements Tickable {
 
     private void send(Packet<?> packet) {
         if (closed) {
-            throw new IllegalStateException("GuiView is closed");
+            return;
         }
 
         if (log.isDebugEnabled()) {
@@ -158,7 +161,36 @@ public class GuiView implements Tickable {
         return new ClientboundContainerClosePacket(containerState.containerId());
     }
 
+    public boolean supportsInput() {
+        return gui.layout() instanceof AnvilLayoutImpl;
+    }
+
+    public void handleInput(String text) {
+        if (!(gui.layout() instanceof AnvilLayoutImpl anvil)) {
+            return;
+        }
+
+        InputUpdateContext ctx = new AnvilInputUpdateContext(this, text);
+
+        for (InputUpdateListener listener : anvil.inputUpdateListeners()) {
+            try {
+                listener.action().handleInputUpdate(ctx);
+            } catch (Exception e) {
+                log.error("Failed to handle input update for {}", serverPlayer.getScoreboardName(), e);
+            }
+        }
+    }
+
     public void handleRemove() {
+        if (closed) {
+            return;
+        }
+        sendClose();
+        closed = true;
+    }
+
+    public void handleQuit() {
+        closed = true;
     }
 
     public void handleClose() {

@@ -12,29 +12,35 @@ import net.minecraft.network.HandlerNames;
 import net.minecraft.network.protocol.game.GamePacketTypes;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executor;
 
 public class NmsNetworkInjection implements NetworkInjection {
     private final PacketHandlerRegistry handlers;
     private final GuiViewLookup lookup;
-    private final ExecutorService packetHandlerExecutor;
+    private final Executor packetHandlerExecutor;
 
-    public NmsNetworkInjection(GuiViewLookup lookup, ExecutorService packetHandlerExecutor) {
+    public NmsNetworkInjection(GuiViewLookup lookup, Executor packetHandlerExecutor) {
         this.handlers = new PacketHandlerRegistry();
         this.packetHandlerExecutor = packetHandlerExecutor;
 
         handlers.registerPacketHandler(GamePacketTypes.SERVERBOUND_CONTAINER_CLICK, this::handleContainerClick);
         handlers.registerPacketHandler(GamePacketTypes.SERVERBOUND_CONTAINER_CLOSE, this::handleContainerClose);
+        handlers.registerPacketHandler(GamePacketTypes.SERVERBOUND_RENAME_ITEM, this::handleRenameItem);
 
         this.lookup = lookup;
     }
 
     private void handleContainerClose(ServerPlayer subject, GuiView view, ServerboundContainerClosePacket packet) {
         view.handleClose();
+    }
+
+    private void handleRenameItem(ServerPlayer subject, GuiView view, ServerboundRenameItemPacket packet) {
+        view.handleInput(packet.getName());
     }
 
     private void handleContainerClick(ServerPlayer subject, GuiView view, ServerboundContainerClickPacket packet) {

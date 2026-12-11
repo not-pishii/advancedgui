@@ -3,6 +3,7 @@ package me.supcheg.advancedgui.platform.paper.render;
 import lombok.RequiredArgsConstructor;
 import me.supcheg.advancedgui.api.button.Button;
 import me.supcheg.advancedgui.api.button.display.ButtonDisplay;
+import me.supcheg.advancedgui.api.button.display.ButtonDisplayProvider;
 import me.supcheg.advancedgui.api.button.display.UpdatableButtonDisplayProvider;
 import me.supcheg.advancedgui.api.coordinate.Coordinate;
 import me.supcheg.advancedgui.platform.paper.gui.LayoutImpl;
@@ -40,13 +41,11 @@ public class ButtonDisplayRenderController implements Renderer<Button, ItemStack
 
     @Override
     public ItemStack render(Button input) {
-        ButtonDisplay currentDisplay;
+        ButtonDisplayProvider displayProvider = input.displayProvider();
 
-        if (!(input instanceof UpdatableButtonDisplayProvider updatable) || updatable.updatable()) {
-            currentDisplay = input.displayProvider().displaysLoop().next();
-        } else {
-            currentDisplay = displayStateByCoordinate.get(input.coordinate()).current();
-        }
+        ButtonDisplay currentDisplay = displayProvider instanceof UpdatableButtonDisplayProvider updatable && updatable.updatable()
+                ? displayStateByCoordinate.get(input.coordinate()).current()
+                : displayProvider.displaysLoop().next();
 
         return displayItemRenderer.render(currentDisplay);
     }
@@ -69,7 +68,11 @@ public class ButtonDisplayRenderController implements Renderer<Button, ItemStack
             this.subscriber = subscriber;
 
             this.displaysLoop = displayProvider.displaysLoop();
-            this.switchTicks = Math.toIntExact(displayProvider.switchDuration().toMillis() / Ticks.SINGLE_TICK_DURATION_MS);
+            this.switchTicks = (int) Math.clamp(
+                    displayProvider.switchDuration().toMillis() / Ticks.SINGLE_TICK_DURATION_MS,
+                    1L,
+                    (long) Integer.MAX_VALUE
+            );
 
             this.current = displaysLoop.next();
             this.leftTicksToNext = switchTicks;

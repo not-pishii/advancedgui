@@ -22,21 +22,19 @@ import me.supcheg.advancedgui.platform.paper.network.NetworkInjection;
 import me.supcheg.advancedgui.platform.paper.network.NmsNetworkInjection;
 import me.supcheg.advancedgui.platform.paper.render.DefaultBackgroundComponentRenderer;
 import me.supcheg.advancedgui.platform.paper.render.DefaultBackgroundNodeComponentRenderer;
-import me.supcheg.advancedgui.platform.paper.render.DefaultButtonDisplayItemStackRenderer;
 import me.supcheg.advancedgui.platform.paper.render.IdentityRenderCache;
 import me.supcheg.advancedgui.platform.paper.render.SpaceRenderer;
 import me.supcheg.advancedgui.platform.paper.resourcepack.ResourcePackController;
 import me.supcheg.advancedgui.platform.paper.view.DefaultGuiViewer;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.renderer.ComponentRenderer;
-import net.kyori.adventure.util.Ticks;
 import org.bukkit.Bukkit;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Collection;
@@ -45,9 +43,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -76,10 +71,10 @@ final class PaperGuiControllerImpl implements PaperGuiController {
     private final Plugin plugin;
     private final ResourcePackConfiguration resourcePackConfiguration;
 
-    private final ExecutorService guiTasksExecutor;
     private final Map<Key, GuiImpl> registry;
     private final Map<Key, Gui> unmodifiableRegistryView;
     private final TemplateConstructor<GuiTemplate, GuiImpl> guiConstructor;
+    private final DefaultGuiViewer guiViewer;
     private final NetworkInjection networkInjection;
     private final ScheduledTask tickTask;
 
@@ -90,12 +85,9 @@ final class PaperGuiControllerImpl implements PaperGuiController {
             ComponentRenderer<ComponentRenderContext> componentRenderer,
             ResourcePackConfiguration resourcePackConfiguration
     ) {
-        this.guiTasksExecutor = Executors.newSingleThreadExecutor();
-
         this.componentRenderer = componentRenderer;
         this.plugin = plugin;
         this.resourcePackConfiguration = resourcePackConfiguration;
-
 
         this.registry = new ConcurrentHashMap<>();
         this.unmodifiableRegistryView = Collections.unmodifiableMap(registry);
@@ -110,10 +102,11 @@ final class PaperGuiControllerImpl implements PaperGuiController {
 
         DefaultGuiViewer guiViewer = new DefaultGuiViewer(
                 new DefaultPlatformAudienceConverter(Bukkit.getName()),
+                componentRenderer,
                 new DefaultBackgroundComponentRenderer(new DefaultBackgroundNodeComponentRenderer(resourcePackController.backgroundMetaLookup(), new IdentityRenderCache<>(spaceRenderer))),
-                new DefaultButtonDisplayItemStackRenderer(),
                 (DelegatingNetworkInjection) () -> PaperGuiControllerImpl.this.networkInjection
         );
+        this.guiViewer = guiViewer;
 
         this.guiConstructor = new GuiImplConstructor(
                 new LayoutImplConstructor(
@@ -122,16 +115,15 @@ final class PaperGuiControllerImpl implements PaperGuiController {
                 guiViewer
         );
 
-        this.networkInjection = new NmsNetworkInjection(guiViewer, guiTasksExecutor);
+        this.networkInjection = new NmsNetworkInjection(
+                guiViewer,
+                runnable -> Bukkit.getGlobalRegionScheduler().execute(plugin, runnable)
+        );
 
-        this.tickTask = Bukkit.getAsyncScheduler()
-                .runAtFixedRate(
-                        plugin,
-                        this::tick,
-                        Ticks.SINGLE_TICK_DURATION_MS,
-                        Ticks.SINGLE_TICK_DURATION_MS,
-                        TimeUnit.MILLISECONDS
-                );
+        Bukkit.getPluginManager().registerEvents(guiViewer, plugin);
+
+        this.tickTask = Bukkit.getGlobalRegionScheduler()
+                .runAtFixedRate(plugin, this::tick, 1, 1);
         this.resourcePackController.start();
     }
 
@@ -192,19 +184,26 @@ final class PaperGuiControllerImpl implements PaperGuiController {
                 log.error("An error occurred while ticking {}", gui, e);
             }
         }
+
+        try {
+            guiViewer.tick();
+        } catch (Exception e) {
+            log.error("An error occurred while ticking gui views", e);
+        }
     }
 
     @Override
     public void close() throws IOException {
-        Closeable tickTaskCloseable = tickTask::cancel;
+        tickTask.cancel();
+        guiViewer.closeAll();
 
         try (
-                guiTasksExecutor;
-                tickTaskCloseable;
                 networkInjection;
                 resourcePackController
         ) {
             // this try-with-resources will generate safe close for each Closeable
+        } finally {
+            PlayerQuitEvent.getHandlerList().unregister(guiViewer);
         }
     }
 

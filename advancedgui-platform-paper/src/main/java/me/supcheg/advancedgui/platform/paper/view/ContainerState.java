@@ -8,7 +8,7 @@ import java.util.function.IntSupplier;
 public class ContainerState {
     private final IntSupplier containerIdSource;
 
-    private int containerId = -1;
+    private volatile int containerId = -1;
     private int stateId = 0;
 
     public int containerId() {
