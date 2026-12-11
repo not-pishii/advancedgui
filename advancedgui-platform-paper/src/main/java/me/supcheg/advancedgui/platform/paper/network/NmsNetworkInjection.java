@@ -40,7 +40,7 @@ public class NmsNetworkInjection implements NetworkInjection {
     private void handleContainerClick(ServerPlayer subject, GuiView view, ServerboundContainerClickPacket packet) {
         int index = packet.slotNum();
 
-        if (index < 0) {
+        if (index < 0 || !view.gui().layout().coordinateTranslator().isInBounds(index)) {
             return;
         }
 
